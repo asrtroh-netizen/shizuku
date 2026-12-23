@@ -40,6 +40,7 @@ import java.util.Objects;
 
 import kotlin.collections.ArraysKt;
 import rikka.shizuku.common.util.InstalledPackagesCompat;
+import rikka.shizuku.common.util.UserManagerCompat;
 import moe.shizuku.api.BinderContainer;
 import moe.shizuku.common.util.BuildUtils;
 import moe.shizuku.common.util.OsUtils;
@@ -420,7 +421,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         List<PackageInfo> list = new ArrayList<>();
         List<Integer> users = new ArrayList<>();
         if (userId == -1) {
-            users.addAll(UserManagerApis.getUserIdsNoThrow());
+            users.addAll(UserManagerCompat.getUserIdsNoThrow());
         } else {
             users.add(userId);
         }
@@ -468,7 +469,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
     }
 
     void sendBinderToClient() {
-        for (int userId : UserManagerApis.getUserIdsNoThrow()) {
+        for (int userId : UserManagerCompat.getUserIdsNoThrow()) {
             sendBinderToClient(this, userId);
         }
     }
@@ -493,7 +494,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
     }
 
     private static void sendBinderToManger(Binder binder) {
-        for (int userId : UserManagerApis.getUserIdsNoThrow()) {
+        for (int userId : UserManagerCompat.getUserIdsNoThrow()) {
             sendBinderToManger(binder, userId);
         }
     }

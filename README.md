@@ -23,8 +23,9 @@ This is a **fork** of Shizuku. If you are looking for the official Shizuku devel
   - **One-tap Notification Start**: Optimized the Wireless ADB pairing process. After successful pairing, users can start the service directly from the system notification without returning to the app.
   - **TV Device Optimization**: Tailored startup logic and UI layout for Android TV and set-top boxes, ensuring compatibility with remote control operations.
 
-- **Flutter Manager UI (V15.2.0+; current V15.5.0)**:
+- **Flutter Manager UI (V15.2.0+; current V15.6.0)**:
   - **OneIMS Ultra skin**: The whole manager shell is now a **Flutter** module (`manager_flutter/`) using the OneIMS Ultra black-and-white liquid-glass design — Montserrat type, glass panels, a floating 2-tab dock (Home / Settings) and a dot-matrix status face that smiles when the service is up and frowns when it is not. Apps and Terminal open from Home as pushed pages.
+  - **V15.6.0**: Android 17 wireless start no longer crashes on `MANAGE_DEBUGGING`; redacted ADB switches still discover the port; pairing/connect use the mDNS host; `getUsers` accepts the restored one-boolean signature so the manager can receive the binder and list apps. The dock is the OneIms Ultra liquid capsule.
   - **V15.5.0**: Two-tab dock; language is changed from the Home Lang chip (not Settings); the Home sun/moon control follows the in-app night mode; Home list scrolls under the dock; the PC-ADB command dialog can be cancelled; unused Compose tooling was dropped so the release APK is smaller.
   - **Nothing privileged moved**: only the visible shell changed. The Shizuku server, starter, `rish`, ADB pairing service, watchdog, boot receivers and the system permission dialog are all still native Kotlin; Flutter only talks to them through method channels. Package name stays `moe.shizuku.privileged.api`, so already-authorized client apps keep working.
   - **Pure Black Dark Mode**: "Pure Black" theme option for OLED screens is still available in Settings.

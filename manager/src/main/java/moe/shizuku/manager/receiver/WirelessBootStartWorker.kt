@@ -16,6 +16,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import moe.shizuku.manager.AppConstants
+import moe.shizuku.manager.adb.AdbSettings
 import moe.shizuku.manager.adb.AdbWirelessHelper
 import moe.shizuku.manager.starter.SelfStarterService
 import java.util.concurrent.TimeUnit
@@ -75,27 +76,16 @@ class WirelessBootStartWorker(
         val wirelessAdbEnabled = when {
             !hasSecureSettingsPermission -> false
             wifiAdbAlreadyOn -> true
-            else -> try {
-                adbWirelessHelper.validateThenEnableWirelessAdb(
-                    applicationContext.contentResolver,
-                    applicationContext,
-                    true
-                )
-            } catch (e: SecurityException) {
-                Log.w(
-                    AppConstants.TAG,
-                    "Wireless boot worker permission denied enabling wireless ADB",
-                    e
-                )
-                BootStartNotifications.showFailure(
-                    applicationContext,
-                    applicationContext.getString(moe.shizuku.manager.R.string.permission_write_secure_settings_required)
-                )
-                return Result.failure()
-            }
+            else -> adbWirelessHelper.validateThenEnableWirelessAdb(
+                applicationContext.contentResolver,
+                applicationContext,
+                true
+            )
         }
 
-        if (!wirelessAdbEnabled && startablePort == null) {
+        if (!wirelessAdbEnabled && startablePort == null &&
+            !AdbSettings.shouldKeepDiscovering(applicationContext)
+        ) {
             val attempt = runAttemptCount
             Log.i(AppConstants.TAG, "Wireless boot worker waiting for Wi-Fi or TCP ADB port (attempt: $attempt)")
             BootStartNotifications.showWaitingForNetwork(applicationContext)

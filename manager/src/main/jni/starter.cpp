@@ -76,20 +76,10 @@ v_current = (uintptr_t) v + v_size - sizeof(char *); \
 #ifdef JAVA_DEBUGGABLE
 #define ARG_PUSH_DEBUG_ONLY(v, arg) ARG_PUSH(v, arg)
 #define ARG_PUSH_DEBUG_VM_PARAMS(v) \
-    if (android_get_device_api_level() >= 30) { \
-        ARG_PUSH(v, "-Xcompiler-option"); \
-        ARG_PUSH(v, "--debuggable"); \
-        ARG_PUSH(v, "-XjdwpProvider:adbconnection"); \
-        ARG_PUSH(v, "-XjdwpOptions:suspend=n,server=y"); \
-    } else if (android_get_device_api_level() >= 28) { \
-        ARG_PUSH(v, "-Xcompiler-option"); \
-        ARG_PUSH(v, "--debuggable"); \
-        ARG_PUSH(v, "-XjdwpProvider:internal"); \
-        ARG_PUSH(v, "-XjdwpOptions:transport=dt_android_adb,suspend=n,server=y"); \
-    } else { \
-        ARG_PUSH(v, "-Xcompiler-option"); \
-        ARG_PUSH(v, "--debuggable"); \
-        ARG_PUSH(v, "-agentlib:jdwp=transport=dt_android_adb,suspend=n,server=y"); \
+    ARG_PUSH(v, "-Xcompiler-option"); \
+    ARG_PUSH(v, "--debuggable"); \
+    if (android_get_device_api_level() >= 28) { \
+        ARG_PUSH(v, "-XjdwpProvider:none"); \
     }
 #else
 #define ARG_PUSH_DEBUG_VM_PARAMS(v)
@@ -98,6 +88,10 @@ v_current = (uintptr_t) v + v_size - sizeof(char *); \
 
     char lib_path[PATH_MAX]{0};
     snprintf(lib_path, PATH_MAX, "%s/lib/%s", dirname(dex_path), ABI);
+
+    // Caller processes (root managers, exploits) may leave LD_PRELOAD pointing at
+    // their own libraries and abort app_process before the server class loads.
+    unsetenv("LD_PRELOAD");
 
     ARG(argv)
     ARG_PUSH(argv, "/system/bin/app_process")

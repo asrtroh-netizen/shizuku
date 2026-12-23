@@ -8,7 +8,6 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
-import android.provider.Settings
 import android.util.Log
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -25,6 +24,7 @@ import moe.shizuku.manager.AppConstants
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.adb.AdbMdns
+import moe.shizuku.manager.adb.AdbSettings
 import moe.shizuku.manager.adb.AdbWirelessHelper
 import moe.shizuku.manager.receiver.BootStartNotifications
 import moe.shizuku.manager.watchdog.WatchdogService
@@ -61,7 +61,7 @@ class SelfStarterService : Service(), LifecycleOwner {
     override val lifecycle: Lifecycle
         get() = lifecycleRegistry
 
-    private val portLive = MutableLiveData<Int>()
+    private val portLive = MutableLiveData<Pair<String, Int>>()
     private var adbMdns: AdbMdns? = null
     private val adbWirelessHelper = AdbWirelessHelper()
     private var disableWirelessDebuggingWhenFinished = false
@@ -70,12 +70,14 @@ class SelfStarterService : Service(), LifecycleOwner {
     @Volatile
     private var starting = false
 
-    private val portObserver = Observer<Int> { p ->
-        if (p in 1..65535) {
-            Log.i(AppConstants.TAG, "Discovered adb port via mDNS: $p")
-            startShizukuWithPort("127.0.0.1", p)
+    private val portObserver = Observer<Pair<String, Int>> { endpoint ->
+        val host = AdbMdns.connectHost(endpoint.first)
+        val port = endpoint.second
+        if (port in 1..65535) {
+            Log.i(AppConstants.TAG, "Discovered adb endpoint via mDNS: $host:$port")
+            startShizukuWithPort(host, port)
         } else {
-            Log.w(AppConstants.TAG, "mDNS returned invalid port: $p")
+            Log.w(AppConstants.TAG, "mDNS returned invalid port: $port")
         }
     }
 
@@ -120,32 +122,18 @@ class SelfStarterService : Service(), LifecycleOwner {
         val autoEnableWirelessDebugging =
             intent?.getBooleanExtra(EXTRA_AUTO_ENABLE_WIRELESS_DEBUGGING, false) == true
         if (autoEnableWirelessDebugging && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val alreadyOn = try {
-                Settings.Global.getInt(contentResolver, "adb_wifi_enabled", 0) == 1
-            } catch (_: Throwable) {
-                false
-            }
+            val alreadyOn = AdbSettings.isWirelessDebuggingEnabled(this)
             if (alreadyOn) {
                 Log.i(AppConstants.TAG, "Wireless ADB already on, skip STA wait")
             } else {
-                try {
-                    adbWirelessHelper.validateThenEnableWirelessAdb(contentResolver, this, true)
-                } catch (e: SecurityException) {
-                    Log.w(AppConstants.TAG, "Permission denied enabling wireless ADB", e)
-                    BootStartNotifications.showFailure(
-                        this,
-                        getString(R.string.permission_write_secure_settings_required)
-                    )
-                    stopSelf()
-                    return START_NOT_STICKY
-                }
+                adbWirelessHelper.validateThenEnableWirelessAdb(contentResolver, this, true)
             }
         }
 
         val knownPort = adbWirelessHelper.getStartableAdbPort()
         if (knownPort != null) {
             Log.i(AppConstants.TAG, "Using known ADB TCP port: $knownPort")
-            startShizukuWithPort("127.0.0.1", knownPort)
+            startShizukuWithPort(AdbMdns.LOOPBACK_HOST, knownPort)
             return START_STICKY
         }
 
@@ -222,14 +210,16 @@ class SelfStarterService : Service(), LifecycleOwner {
         BootStartNotifications.showConnecting(this)
         Log.i(AppConstants.TAG, "Starting mDNS discovery + port poll for wireless ADB.")
         // Ensure wireless ADB is on before we burn the long poll window.
-        if (Settings.Global.getInt(contentResolver, "adb_wifi_enabled", 0) != 1) {
+        if (!AdbSettings.isWirelessDebuggingEnabled(this)) {
             runCatching {
                 adbWirelessHelper.validateThenEnableWirelessAdb(contentResolver, this, true)
             }.onFailure {
                 Log.w(AppConstants.TAG, "Failed to enable wireless ADB before mDNS poll", it)
             }
         }
-        if (Settings.Global.getInt(contentResolver, "adb_wifi_enabled", 0) != 1) {
+        if (!AdbSettings.shouldKeepDiscovering(this) &&
+            adbWirelessHelper.getStartableAdbPort() == null
+        ) {
             BootStartNotifications.showWaitingForNetwork(this)
             stopSelf()
             return
@@ -251,7 +241,7 @@ class SelfStarterService : Service(), LifecycleOwner {
                 val port = adbWirelessHelper.getStartableAdbPort()
                 if (port != null) {
                     Log.i(AppConstants.TAG, "Port poll found ADB TCP port: $port")
-                    startShizukuWithPort("127.0.0.1", port)
+                    startShizukuWithPort(AdbMdns.LOOPBACK_HOST, port)
                     return@launch
                 }
                 delay(PORT_POLL_INTERVAL_MS)

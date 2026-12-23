@@ -11,4 +11,7 @@ android {
 
 dependencies {
     compileOnly libs.hidden.stub
+
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation libs.hidden.stub
 }

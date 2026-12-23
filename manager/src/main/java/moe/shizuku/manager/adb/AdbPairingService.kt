@@ -47,6 +47,7 @@ class AdbPairingService : Service() {
         private const val REPLY_ACTION = "reply"
         private const val REMOTE_INPUT_RESULT_KEY = "paring_code"
         private const val PORT_KEY = "pairing_port"
+        private const val HOST_KEY = "pairing_host"
         private const val PAIRING_TIMEOUT_MILLIS = 15_000L
 
         private var autoPairCode: String? = null
@@ -63,29 +64,36 @@ class AdbPairingService : Service() {
             return Intent(context, AdbPairingService::class.java).setAction(STOP_ACTION)
         }
 
-        private fun replyIntent(context: Context, port: Int): Intent {
-            return Intent(context, AdbPairingService::class.java).setAction(REPLY_ACTION).putExtra(PORT_KEY, port)
+        private fun replyIntent(context: Context, port: Int, host: String = AdbMdns.LOOPBACK_HOST): Intent {
+            return Intent(context, AdbPairingService::class.java)
+                .setAction(REPLY_ACTION)
+                .putExtra(PORT_KEY, port)
+                .putExtra(HOST_KEY, host)
         }
     }
 
     private var adbMdns: AdbMdns? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var discoveredHost: String = AdbMdns.LOOPBACK_HOST
 
-    private val observer = Observer<Int> { port ->
-        Log.i(TAG, "Pairing service port: $port")
+    private val observer = Observer<Pair<String, Int>> { endpoint ->
+        val host = AdbMdns.connectHost(endpoint.first)
+        val port = endpoint.second
+        Log.i(TAG, "Pairing service endpoint: $host:$port")
         if (port <= 0) return@Observer
+        discoveredHost = host
 
         val code = autoPairCode
         if (code != null) {
             Log.i(TAG, "Using auto-detected pairing code: $code")
-            onInput(code, port)
+            onInput(code, port, host)
             autoPairCode = null
             return@Observer
         }
 
         // Since the service could be killed before user finishing input,
         // we need to put the port into Intent
-        val notification = createInputNotification(port)
+        val notification = createInputNotification(port, host)
 
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification)
     }
@@ -115,8 +123,9 @@ class AdbPairingService : Service() {
             REPLY_ACTION -> {
                 val code = RemoteInput.getResultsFromIntent(intent!!)?.getCharSequence(REMOTE_INPUT_RESULT_KEY) ?: ""
                 val port = intent.getIntExtra(PORT_KEY, -1)
+                val host = intent.getStringExtra(HOST_KEY) ?: discoveredHost
                 if (port != -1) {
-                    onInput(code.toString(), port)
+                    onInput(code.toString(), port, host)
                 } else {
                     onStart()
                 }
@@ -169,10 +178,10 @@ class AdbPairingService : Service() {
         return searchingNotification
     }
 
-    private fun onInput(code: String, port: Int): Notification {
+    private fun onInput(code: String, port: Int, host: String = discoveredHost): Notification {
         stopSearch()
         serviceScope.launch {
-            val host = "127.0.0.1"
+            val connectHost = AdbMdns.connectHost(host)
 
             val key = try {
                 AdbKey(PreferenceAdbKeyStore(ShizukuSettings.getPreferences()), "shizuku")
@@ -183,7 +192,7 @@ class AdbPairingService : Service() {
 
             runCatching {
                 withTimeout(PAIRING_TIMEOUT_MILLIS) {
-                    AdbPairingClient(host, port, code, key).use { client ->
+                    AdbPairingClient(connectHost, port, code, key).use { client ->
                         client.start()
                     }
                 }
@@ -358,14 +367,14 @@ class AdbPairingService : Service() {
             .build()
     }
 
-    private fun replyNotificationAction(port: Int): Notification.Action {
+    private fun replyNotificationAction(port: Int, host: String = discoveredHost): Notification.Action {
         // Ensure pending intent is created
         val action = replyNotificationAction
 
         PendingIntent.getForegroundService(
             this,
             REPLY_REQUEST_ID,
-            replyIntent(this, port),
+            replyIntent(this, port, host),
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
                 PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             else
@@ -384,12 +393,12 @@ class AdbPairingService : Service() {
             .build()
     }
 
-    private fun createInputNotification(port: Int): Notification {
+    private fun createInputNotification(port: Int, host: String): Notification {
         return Notification.Builder(this, NOTIFICATION_CHANNEL)
             .setColor(getColor(R.color.notification))
             .setContentTitle(getString(R.string.notification_adb_pairing_service_found_title))
             .setSmallIcon(R.drawable.ic_system_icon)
-            .addAction(replyNotificationAction(port))
+            .addAction(replyNotificationAction(port, host))
             .build()
     }
 

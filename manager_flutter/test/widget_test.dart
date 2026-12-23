@@ -25,7 +25,8 @@ void main() {
     expect(find.byType(OneStatusHero), findsOneWidget);
     expect(find.byType(DotMatrixFace), findsOneWidget);
     expect(find.text('Quick actions'), findsOneWidget);
-    expect(find.byType(NavigationDestination), findsNWidgets(2));
+    expect(find.byType(GlassDock), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
     expect(
       find.descendant(
         of: find.byType(GlassDock),

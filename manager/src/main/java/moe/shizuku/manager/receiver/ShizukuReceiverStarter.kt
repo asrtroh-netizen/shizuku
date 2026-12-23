@@ -147,7 +147,9 @@ object ShizukuReceiverStarter {
 
         // Hot path: burn BOOT_COMPLETED / USER_PRESENT FGS window immediately.
         // WorkManager scheduling often costs multi-seconds after unlock.
-        if (unlocked && (startablePort != null || wifiAdbOn || hasSecureSettingsPermission)) {
+        if (unlocked && (startablePort != null || wifiAdbOn || hasSecureSettingsPermission ||
+                    Build.VERSION.SDK_INT >= 37)
+        ) {
             val autoEnable = hasSecureSettingsPermission && !wifiAdbOn
             if (startSelfStarterDirect(context, autoEnable)) {
                 WifiReadyMonitor.ensureRegistered(context)

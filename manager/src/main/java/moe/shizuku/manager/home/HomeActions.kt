@@ -25,6 +25,7 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.adb.AdbMdns
 import moe.shizuku.manager.adb.AdbPairingService
+import moe.shizuku.manager.adb.AdbSettings
 import moe.shizuku.manager.adb.AdbWirelessHelper
 import moe.shizuku.manager.flutter.BootPrefs
 import moe.shizuku.manager.flutter.LocaleLabels
@@ -340,8 +341,8 @@ class HomeActions(private val activity: Activity) {
         }
     }
 
-    private fun startWirelessAdb(port: Int) {
-        AdbWirelessHelper().launchStarterActivity(activity, "127.0.0.1", port)
+    private fun startWirelessAdb(port: Int, host: String = AdbMdns.LOOPBACK_HOST) {
+        AdbWirelessHelper().launchStarterActivity(activity, AdbMdns.connectHost(host), port)
     }
 
     private fun showWirelessAdbNotEnabledDialog() {
@@ -364,16 +365,16 @@ class HomeActions(private val activity: Activity) {
 
     private fun showWirelessAdbDiscoveryDialog() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
-        val discoveredPort = MutableLiveData<Int>()
+        val discoveredPort = MutableLiveData<Pair<String, Int>>()
         val adbMdns = AdbMdns(activity, AdbMdns.TLS_CONNECT) {
             discoveredPort.postValue(it)
         }
         val currentPort = EnvironmentUtils.getAdbTcpPort()
         var dialog: AlertDialog? = null
-        val observer = Observer<Int> {
-            if (it in 1..65535) {
+        val observer = Observer<Pair<String, Int>> {
+            if (it.second in 1..65535) {
                 dialog?.dismiss()
-                startWirelessAdb(it)
+                startWirelessAdb(it.second, it.first)
             }
         }
         dialog = MaterialAlertDialogBuilder(activity)
@@ -392,13 +393,7 @@ class HomeActions(private val activity: Activity) {
         adbDialog.setOnShowListener {
             adbMdns.start()
             discoveredPort.observeForever(observer)
-            if (activity.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) ==
-                PackageManager.PERMISSION_GRANTED
-            ) {
-                Settings.Global.putInt(activity.contentResolver, "adb_wifi_enabled", 1)
-                Settings.Global.putInt(activity.contentResolver, Settings.Global.ADB_ENABLED, 1)
-                Settings.Global.putLong(activity.contentResolver, "adb_allowed_connection_time", 0L)
-            }
+            AdbSettings.enableWirelessDebugging(activity)
             adbDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 openDevelopmentSettings()
             }

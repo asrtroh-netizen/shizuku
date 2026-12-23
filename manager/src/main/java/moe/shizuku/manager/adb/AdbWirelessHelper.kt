@@ -93,17 +93,12 @@ class AdbWirelessHelper {
         // Enable wireless ADB. Never Toast here: boot/worker/retry run off the main
         // thread and Toast without a Looper used to abort the whole enable path with NPE
         // after settings were already written.
-        try {
-            Settings.Global.putInt(contentResolver, "adb_wifi_enabled", 1)
-            Settings.Global.putInt(contentResolver, Settings.Global.ADB_ENABLED, 1)
-            Settings.Global.putLong(contentResolver, "adb_allowed_connection_time", 0L)
+        // Android 17 may deny the write even with WRITE_SECURE_SETTINGS (MANAGE_DEBUGGING).
+        // AdbSettings swallows that SecurityException so boot/start can keep discovering.
+        if (AdbSettings.enableWirelessDebugging(context)) {
             Log.i(AppConstants.TAG, "Wireless Debugging enabled via secure setting.")
-        } catch (se: SecurityException) {
-            Log.e(AppConstants.TAG, "Permission denied trying to enable wireless debugging.", se)
-            throw se
-        } catch (e: Exception) {
-            Log.e(AppConstants.TAG, "Error enabling wireless debugging.", e)
-            throw e
+        } else {
+            Log.w(AppConstants.TAG, "Could not write wireless debugging settings; continuing with current state.")
         }
     }
 

@@ -42,8 +42,17 @@ abstract final class Glass {
   /// 只用于底栏 chrome；芯片仍走 [radiusChip]。
   static const double radiusDock = dockHeight / 2;
 
-  /// 岛与屏幕底（含系统手势条之上）的空隙。
-  static const double dockBottomGap = 8;
+  /// 岛与屏幕底（含系统手势条之上）的空隙（对齐 OneIms Ultra / OneTools 12dp）。
+  static const double dockBottomGap = 12;
+
+  /// 底栏磨砂（唯一 BackdropFilter，严格锁定 8.0，避免 120Hz 掉帧）。
+  static const double blurDock = 8;
+
+  /// Kyant `LiquidBottomTabs` 容器 4.dp 内边距。指示条在这圈里滑。
+  static const double dockTabInset = 4;
+
+  /// 切换中的液态指示条高度。对齐 Kyant catalog 的 56.dp（岛 64 - 上下各 4）。
+  static const double dockIndicatorHeight = 56;
 
   /// 底栏每一项的目标宽度。两项时按这个收成居中胶囊，不再拉满屏。
   static const double dockItemWidth = 108;
@@ -102,6 +111,12 @@ abstract final class Glass {
   static const double modalAlpha = 0.92;
 
   static bool isDark(ThemeData theme) => theme.brightness == Brightness.dark;
+
+  /// 强调色。primary 为纯白时不能拿来画图标/指示条，改走 onSurface。
+  static Color accent(ColorScheme scheme) {
+    if (scheme.primary.computeLuminance() > 0.7) return scheme.onSurface;
+    return scheme.primary;
+  }
 
   /// 通透玻璃填充：芯片、输入框、导航栏这类要透出背后色彩的小面。
   static Color fill(ColorScheme scheme, bool dark) => dark

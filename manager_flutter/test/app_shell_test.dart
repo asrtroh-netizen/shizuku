@@ -8,7 +8,6 @@ import 'package:manager_flutter/home/home_screen.dart';
 import 'package:manager_flutter/nav/app_shell.dart';
 import 'package:manager_flutter/nav/glass_dock.dart';
 import 'package:manager_flutter/onetools/glass.dart';
-import 'package:manager_flutter/onetools/liquid_glass.dart';
 import 'package:manager_flutter/onetools/one_status_hero.dart';
 import 'package:manager_flutter/settings/settings_screen.dart';
 import 'package:manager_flutter/theme/app_theme.dart';
@@ -63,7 +62,7 @@ Future<void> pumpShell(WidgetTester tester) async {
 }
 
 Finder dockLabel(String text) =>
-    find.descendant(of: find.byType(NavigationBar), matching: find.text(text));
+    find.descendant(of: find.byType(GlassDock), matching: find.text(text));
 
 Finder dockIcon(IconData icon) =>
     find.descendant(of: find.byType(GlassDock), matching: find.byIcon(icon));
@@ -72,10 +71,11 @@ int stackIndex(WidgetTester tester) =>
     tester.widget<IndexedStack>(find.byType(IndexedStack)).index!;
 
 void main() {
-  test('glassDockIslandWidth is compact for two destinations', () {
-    expect(glassDockIslandWidth(2, 400), Glass.dockItemWidth * 2 + Glass.dockBarInset * 2);
-    expect(glassDockIslandWidth(2, 400), lessThan(400 - Glass.pageMargin * 2));
-    expect(glassDockIslandWidth(8, 400), 400 - Glass.pageMargin * 2);
+  test('two-item Ultra dock stays compact: 76dp tabs plus 4dp inset', () {
+    const tabWidth = 76.0;
+    final island = tabWidth * 2 + Glass.dockTabInset * 2;
+    expect(island, 160);
+    expect(island, lessThan(400 - Glass.pageMargin * 2));
   });
 
   testWidgets(
@@ -86,7 +86,7 @@ void main() {
 
       expect(find.byType(AppShell), findsOneWidget);
       expect(find.byType(GlassDock), findsOneWidget);
-      expect(find.byType(NavigationDestination), findsNWidgets(2));
+      expect(find.byType(NavigationBar), findsNothing);
       expect(dockLabel('Shizuku'), findsOneWidget);
       expect(dockLabel('Settings'), findsOneWidget);
       expect(dockLabel('Apps'), findsNothing);
@@ -105,9 +105,9 @@ void main() {
     mockHome(state: null);
     await pumpShell(tester);
 
-    final island = tester.getRect(find.byType(LiquidGlass));
+    final island = tester.getRect(find.byKey(kGlassDockBarKey));
     final shell = tester.getRect(find.byType(AppShell));
-    expect(island.width, glassDockIslandWidth(2, shell.width));
+    expect(island.width, 76 * 2 + Glass.dockTabInset * 2);
     expect(island.width, lessThan(shell.width - Glass.pageMargin * 2));
     expect((island.center.dx - shell.center.dx).abs(), lessThan(1));
   });

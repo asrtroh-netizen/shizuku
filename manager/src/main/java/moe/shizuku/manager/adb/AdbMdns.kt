@@ -8,8 +8,8 @@ import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.lifecycle.Observer
 import java.io.IOException
-import java.net.InetSocketAddress
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.util.concurrent.Executor
@@ -17,7 +17,7 @@ import java.util.concurrent.Executor
 @RequiresApi(Build.VERSION_CODES.R)
 class AdbMdns(
     context: Context, private val serviceType: String,
-    private val observer: Observer<Int>
+    private val observer: Observer<Pair<String, Int>>
 ) {
 
     private var registered = false
@@ -66,22 +66,24 @@ class AdbMdns(
     }
 
     private fun onServiceLost(info: NsdServiceInfo) {
-        if (info.serviceName == serviceName) observer.onChanged(-1)
+        if (info.serviceName == serviceName) observer.onChanged("" to -1)
     }
 
     private fun onServiceResolved(resolvedService: NsdServiceInfo) {
         val resolvedHosts = resolvedService.resolvedHosts()
-        if (running && NetworkInterface.getNetworkInterfaces()
+        val localHost = resolvedHosts.firstOrNull { host ->
+            NetworkInterface.getNetworkInterfaces()
                 .asSequence()
                 .any { networkInterface ->
                     networkInterface.inetAddresses
                         .asSequence()
-                        .any { address -> resolvedHosts.any { it.hostAddress == address.hostAddress } }
+                        .any { address -> host.hostAddress == address.hostAddress }
                 }
-            && isPortAvailable(resolvedService.port)
-        ) {
+        } ?: return
+        val hostAddress = localHost.hostAddress ?: return
+        if (running && isPortAvailable(hostAddress, resolvedService.port)) {
             serviceName = resolvedService.serviceName
-            observer.onChanged(resolvedService.port)
+            observer.onChanged(hostAddress to resolvedService.port)
         }
     }
 
@@ -94,9 +96,9 @@ class AdbMdns(
         }
     }
 
-    private fun isPortAvailable(port: Int) = try {
+    private fun isPortAvailable(host: String, port: Int) = try {
         ServerSocket().use {
-            it.bind(InetSocketAddress("127.0.0.1", port), 1)
+            it.bind(InetSocketAddress(host, port), 1)
             false
         }
     } catch (e: IOException) {
@@ -150,5 +152,10 @@ class AdbMdns(
         const val TLS_CONNECT = "_adb-tls-connect._tcp"
         const val TLS_PAIRING = "_adb-tls-pairing._tcp"
         const val TAG = "AdbMdns"
+        const val LOOPBACK_HOST = "127.0.0.1"
+
+        fun connectHost(resolvedHost: String?): String {
+            return resolvedHost?.takeIf { it.isNotBlank() } ?: LOOPBACK_HOST
+        }
     }
 }
